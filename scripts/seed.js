@@ -2,6 +2,7 @@
 // Usage: node scripts/seed.js
 import "../lib/env.js";
 import crypto from "crypto";
+import { pathToFileURL } from "url";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import { put } from "@vercel/blob";
@@ -186,34 +187,37 @@ const courses = [
   },
 ];
 
-const cover = ({ glyph, colors: [c1, c2] }) => {
-  const size = glyph.replace(/&[a-z]+;/g, "x").length > 3 ? 190 : 230;
+// Flat, Swiss-style poster covers: one solid colour, two offset circles, a big serif glyph
+const POSTERS = {
+  "web-foundations": { bg: "#d4552b", fg: "#fbf8f2", shape: "#1a1814" },
+  "frontend-frameworks": { bg: "#2b5480", fg: "#fbf8f2", shape: "#e0a526" },
+  "backend-databases": { bg: "#2f5d50", fg: "#fbf8f2", shape: "#d4552b" },
+  "devops-cloud": { bg: "#e0a526", fg: "#1a1814", shape: "#fbf8f2" },
+  "programming-languages": { bg: "#6e4a6b", fg: "#fbf8f2", shape: "#f0b8a2" },
+  "mobile-dev": { bg: "#8a9a6b", fg: "#1a1814", shape: "#f3eee4" },
+  "algorithms-ml": { bg: "#1a1814", fg: "#f3eee4", shape: "#d4552b" },
+};
+const escapeXml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const cover = ({ slug, glyph, category }, index) => {
+  const { bg, fg, shape } = POSTERS[slug];
+  const size = glyph.replace(/&[a-z]+;/g, "x").length > 3 ? 210 : 250;
+  const mono = "'Courier New', Courier, monospace";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
-    <radialGradient id="r" cx="0.85" cy="0.1" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <pattern id="p" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.8" fill="#fff" fill-opacity="0.14"/></pattern>
-  </defs>
-  <rect width="1280" height="720" fill="url(#g)"/>
-  <rect width="1280" height="720" fill="url(#p)"/>
-  <rect width="1280" height="720" fill="url(#r)"/>
-  <circle cx="1180" cy="660" r="220" fill="#fff" fill-opacity="0.06"/>
-  <g transform="translate(720 150)">
-    <rect width="440" height="400" rx="28" fill="#fff" fill-opacity="0.12" stroke="#fff" stroke-opacity="0.28" stroke-width="2"/>
-    <circle cx="38" cy="38" r="8" fill="#fff" fill-opacity="0.55"/><circle cx="64" cy="38" r="8" fill="#fff" fill-opacity="0.4"/><circle cx="90" cy="38" r="8" fill="#fff" fill-opacity="0.25"/>
-    <rect x="38" y="96" width="240" height="18" rx="9" fill="#fff" fill-opacity="0.6"/>
-    <rect x="38" y="136" width="350" height="18" rx="9" fill="#fff" fill-opacity="0.32"/>
-    <rect x="70" y="176" width="280" height="18" rx="9" fill="#fff" fill-opacity="0.32"/>
-    <rect x="70" y="216" width="200" height="18" rx="9" fill="#fff" fill-opacity="0.45"/>
-    <rect x="38" y="256" width="310" height="18" rx="9" fill="#fff" fill-opacity="0.32"/>
-    <rect x="38" y="316" width="130" height="44" rx="22" fill="#fff" fill-opacity="0.85"/>
-  </g>
-  <text x="90" y="455" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace" font-size="${size}" font-weight="700" fill="#fff" letter-spacing="-6">${glyph}</text>
+  <rect width="1280" height="720" fill="${bg}"/>
+  <circle cx="1000" cy="345" r="225" fill="${shape}"/>
+  <circle cx="955" cy="395" r="225" fill="none" stroke="${fg}" stroke-opacity="0.6" stroke-width="3"/>
+  <line x1="72" y1="112" x2="1208" y2="112" stroke="${fg}" stroke-opacity="0.55" stroke-width="2"/>
+  <text x="72" y="84" font-family="${mono}" font-weight="700" font-size="26" letter-spacing="8" fill="${fg}">LEARNIFY</text>
+  <text x="1208" y="84" text-anchor="end" font-family="${mono}" font-weight="700" font-size="26" letter-spacing="5" fill="${fg}">NO. ${String(index + 1).padStart(2, "0")}</text>
+  <text x="60" y="545" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="${size}" fill="${fg}">${glyph}</text>
+  <line x1="72" y1="606" x2="420" y2="606" stroke="${fg}" stroke-opacity="0.55" stroke-width="2"/>
+  <text x="72" y="652" font-family="${mono}" font-weight="700" font-size="24" letter-spacing="5" fill="${fg}">${escapeXml(category.toUpperCase())}</text>
 </svg>`;
 };
 
-const uploadCover = async (course) => {
-  const { url } = await put(`covers/${course.slug}.svg`, cover(course), {
+const uploadCover = async (course, index) => {
+  const { url } = await put(`covers/v2/${course.slug}.svg`, cover(course, index), {
     access: "public",
     contentType: "image/svg+xml",
     addRandomSuffix: false,
@@ -236,8 +240,8 @@ const main = async () => {
   console.log("Connected to", mongoose.connection.name);
 
   const created = {};
-  for (const c of courses) {
-    const image = await uploadCover(c);
+  for (const [index, c] of courses.entries()) {
+    const image = await uploadCover(c, index);
     const course = await Courses.findOneAndUpdate(
       { title: c.title },
       {
@@ -301,7 +305,12 @@ const main = async () => {
   await mongoose.disconnect();
 };
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+export { courses, cover };
+
+// Run only when executed directly (node scripts/seed.js), not when imported
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
