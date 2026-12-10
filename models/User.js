@@ -10,8 +10,6 @@ const schema = new mongoose.Schema(
     // "user" | "superadmin" (superadmins can promote other users)
     mainrole: { type: String, default: "user" },
     subscription: [{ type: mongoose.Schema.Types.ObjectId, ref: "Courses" }],
-    // Shared demo accounts for portfolio visitors; admin writes are blocked for them
-    isDemo: { type: Boolean, default: false },
     resetPasswordExpire: Date,
   },
   { timestamps: true }

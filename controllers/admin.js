@@ -144,10 +144,10 @@ export const getAllStats = TryCatch(async (req, res) => {
     await Promise.all([
       Courses.countDocuments(),
       Lecture.countDocuments(),
-      User.countDocuments({ isDemo: { $ne: true } }),
+      User.countDocuments(),
       Progress.countDocuments(),
       Progress.countDocuments({ completedAt: { $ne: null } }),
-      monthlyCounts(User, since, { isDemo: { $ne: true } }),
+      monthlyCounts(User, since),
       monthlyCounts(Progress, since),
       Progress.aggregate([
         { $group: { _id: "$course", students: { $sum: 1 } } },
@@ -179,21 +179,14 @@ export const getAllStats = TryCatch(async (req, res) => {
   });
 });
 
-const maskEmail = (email) => {
-  const [name, domain] = email.split("@");
-  return `${name.slice(0, 2)}${"*".repeat(Math.max(1, name.length - 2))}@${domain}`;
-};
-
 export const getAllUser = TryCatch(async (req, res) => {
-  const users = await User.find({ _id: { $ne: req.user._id }, isDemo: { $ne: true } })
+  const users = await User.find({ _id: { $ne: req.user._id } })
     .sort({ createdAt: -1 })
     .lean();
 
   res.json({
     users: users.map(({ password, resetPasswordExpire, subscription, ...u }) => ({
       ...u,
-      // Demo visitors must not see real people's email addresses
-      email: req.user.isDemo ? maskEmail(u.email) : u.email,
       enrolled: subscription?.length || 0,
     })),
   });

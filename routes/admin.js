@@ -1,5 +1,5 @@
 import express from "express";
-import { isAdmin, isAuth, isSuperAdmin, blockDemo } from "../middlewares/isAuth.js";
+import { isAdmin, isAuth, isSuperAdmin } from "../middlewares/isAuth.js";
 import {
   createCourse,
   updateCourse,
@@ -14,11 +14,11 @@ import {
 import { uploadToken } from "../controllers/upload.js";
 
 const router = express.Router();
-const canWrite = [isAuth, isAdmin, blockDemo];
+const canWrite = [isAuth, isAdmin];
 
 router.get("/stats", isAuth, isAdmin, getAllStats);
 router.get("/users", isAuth, isAdmin, getAllUser);
-router.put("/users/:id/role", isAuth, isSuperAdmin, blockDemo, updateRole);
+router.put("/users/:id/role", isAuth, isSuperAdmin, updateRole);
 
 router.post("/upload", ...canWrite, uploadToken);
 

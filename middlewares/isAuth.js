@@ -27,12 +27,3 @@ export const isSuperAdmin = (req, res, next) => {
     return res.status(403).json({ message: "Only the super admin can do that" });
   next();
 };
-
-// Demo accounts can look around but not change shared data
-export const blockDemo = (req, res, next) => {
-  if (req.user?.isDemo)
-    return res.status(403).json({
-      message: "Demo accounts are read-only. Create a free account to try this.",
-    });
-  next();
-};

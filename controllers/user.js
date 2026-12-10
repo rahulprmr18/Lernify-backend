@@ -6,10 +6,6 @@ import { sendOtpMail, sendForgotMail } from "../middlewares/sendMail.js";
 import TryCatch from "../middlewares/TryCatch.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DEMO_EMAILS = {
-  student: "demo.student@learnify.dev",
-  admin: "demo.admin@learnify.dev",
-};
 
 const signSession = (user, expiresIn = "15d") =>
   jwt.sign({ _id: user._id }, process.env.Jwt_Sec, { expiresIn });
@@ -83,25 +79,10 @@ export const loginUser = TryCatch(async (req, res) => {
   const { password } = req.body;
 
   const user = await User.findOne({ email });
-  const ok = user && !user.isDemo && (await bcrypt.compare(password || "", user.password));
+  const ok = user && (await bcrypt.compare(password || "", user.password));
   if (!ok) return res.status(400).json({ message: "Incorrect email or password" });
 
   res.json({ message: `Welcome back, ${user.name.split(" ")[0]}!`, token: signSession(user), user });
-});
-
-// One-click access for portfolio visitors
-export const demoLogin = TryCatch(async (req, res) => {
-  const email = DEMO_EMAILS[req.body.role];
-  if (!email) return res.status(400).json({ message: "Unknown demo account" });
-
-  const user = await User.findOne({ email, isDemo: true });
-  if (!user) return res.status(503).json({ message: "Demo accounts are not set up yet" });
-
-  res.json({
-    message: `Signed in as ${user.name}`,
-    token: signSession(user, "1d"),
-    user,
-  });
 });
 
 export const myProfile = TryCatch(async (req, res) => {
@@ -136,7 +117,7 @@ export const forgotPassword = TryCatch(async (req, res) => {
 
   // Same answer either way, so the form can't be used to discover accounts
   const message = "If an account exists for this email, a reset link is on its way";
-  if (!user || user.isDemo) return res.json({ message });
+  if (!user) return res.json({ message });
 
   const token = jwt.sign({ email }, process.env.Forgot_Secrate, { expiresIn: "15m" });
   user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;

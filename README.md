@@ -8,7 +8,7 @@ REST API for [Learnify](https://learnify-frontend-mu.vercel.app), a learning pla
 ## Highlights
 
 - **Auth:** email sign-up with 6-digit verification codes (resendable), JWT sessions, password reset links that expire after 15 minutes and work once, bcrypt hashing
-- **Roles:** students, admins and a super admin; shared **demo accounts** for visitors, with admin writes blocked and real users' emails masked
+- **Roles:** students, admins and a super admin who can promote other users
 - **Courses & lessons:** CRUD with ordering, free-preview lessons and public course pages that never expose locked videos
 - **Uploads:** the API issues short-lived tokens so browsers upload straight to **Vercel Blob**, so large videos skip the serverless 4.5 MB body limit. Files are deleted from storage when their course or lesson is deleted.
 - **Progress:** per-lesson completion, "resume where you left off", completion dates
@@ -27,7 +27,7 @@ Node.js, Express, MongoDB Atlas, Mongoose, JWT, bcrypt, Nodemailer (Gmail SMTP),
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | POST | `/api/user/register` · `/verify` · `/resend-otp` | public | Sign up with email verification |
-| POST | `/api/user/login` · `/demo` | public | Log in, or use a demo account |
+| POST | `/api/user/login` | public | Log in |
 | POST | `/api/user/forgot` · `/reset` | public | Password reset |
 | GET/PUT | `/api/user/me` | user | Profile |
 | PUT | `/api/user/password` | user | Change password |
@@ -46,7 +46,7 @@ Node.js, Express, MongoDB Atlas, Mongoose, JWT, bcrypt, Nodemailer (Gmail SMTP),
 ```bash
 npm install
 npm run dev        # http://localhost:5000
-node scripts/seed.js   # optional: sample courses and demo accounts
+node scripts/seed.js   # optional: sample courses and lessons
 ```
 
 Create a `.env` file (never commit it):

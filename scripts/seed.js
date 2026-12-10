@@ -1,15 +1,11 @@
-// Seeds sample courses, demo accounts and demo progress. Safe to re-run (upserts by title/email).
+// Seeds the sample courses and their lessons. Safe to re-run (upserts by title).
 // Usage: node scripts/seed.js
 import "../lib/env.js";
-import crypto from "crypto";
 import { pathToFileURL } from "url";
-import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import { put } from "@vercel/blob";
 import { Courses } from "../models/Courses.js";
 import { Lecture } from "../models/Lecture.js";
-import { User } from "../models/User.js";
-import { Progress } from "../models/Progress.js";
 
 const yt = (id) => `https://www.youtube.com/watch?v=${id}`;
 const CREDIT =
@@ -226,20 +222,10 @@ const uploadCover = async (course, index) => {
   return url;
 };
 
-const upsertDemoUser = async (email, fields) => {
-  const password = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 10);
-  return User.findOneAndUpdate(
-    { email },
-    { $set: { ...fields, isDemo: true }, $setOnInsert: { email, password } },
-    { new: true, upsert: true }
-  );
-};
-
 const main = async () => {
   await mongoose.connect(process.env.DB);
   console.log("Connected to", mongoose.connection.name);
 
-  const created = {};
   for (const [index, c] of courses.entries()) {
     const image = await uploadCover(c, index);
     const course = await Courses.findOneAndUpdate(
@@ -270,37 +256,8 @@ const main = async () => {
       );
     }
     await Lecture.deleteMany({ course: course._id, order: { $gte: c.lectures.length } });
-    created[c.slug] = { course, lectures };
     console.log(`  ${c.title}: ${lectures.length} lectures`);
   }
-
-  const student = await upsertDemoUser("demo.student@learnify.dev", { name: "Demo Student", role: "user", mainrole: "user" });
-  await upsertDemoUser("demo.admin@learnify.dev", { name: "Demo Admin", role: "admin", mainrole: "superadmin" });
-
-  // Demo student: one finished course (certificate), two in progress
-  const plan = [
-    ["mobile-dev", 3],
-    ["web-foundations", 3],
-    ["devops-cloud", 2],
-  ];
-  student.subscription = plan.map(([slug]) => created[slug].course._id);
-  await student.save();
-  for (const [slug, done] of plan) {
-    const { course, lectures } = created[slug];
-    const completed = lectures.slice(0, done).map((l) => l._id);
-    await Progress.findOneAndUpdate(
-      { user: student._id, course: course._id },
-      {
-        $set: {
-          completedLectures: completed,
-          lastLecture: lectures[Math.min(done, lectures.length - 1)]._id,
-          completedAt: done >= lectures.length ? new Date() : null,
-        },
-      },
-      { upsert: true }
-    );
-  }
-  console.log("Demo accounts ready");
 
   await mongoose.disconnect();
 };
